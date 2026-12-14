@@ -1,0 +1,48 @@
+# Python environments & bytecode
+venv/
+.venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Datasets, user uploads & active learning images
+data/
+
+# Model checkpoints, evaluation plots & exported IR binaries
+checkpoints/*
+!checkpoints/dinov2_lora_best/
+!checkpoints/dinov2_lora_edge_updated/
+model_openvino/*
+!model_openvino/fp16/
+*.onnx
+*.pt
+*.pth
+*.safetensors
+!checkpoints/dinov2_lora_best/**
+!checkpoints/dinov2_lora_edge_updated/adapter_config.json
+!checkpoints/dinov2_lora_edge_updated/adapter_model.safetensors
+!checkpoints/dinov2_lora_edge_updated/config.json
+!checkpoints/dinov2_lora_edge_updated/README.md
+!model_openvino/fp16/**
+
+# Local binaries, bundles & scratch files
+bin/
+scratch/
+deploy/*.zip
+*.zip
+*.exe
+
+# Logs & local environment / tunnel secrets
+pipeline_execution.log
+*.log
+.env
+.env.*
+config/tunnel_token.txt
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

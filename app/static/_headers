@@ -1,0 +1,17 @@
+## AgriSense — security headers for Netlify
+## Drop this file (named "_headers", no extension) in the same folder as
+## index.html and app.html before deploying to Netlify. Netlify applies these
+## HTTP response headers automatically. (These complement the CSP <meta> tags
+## already inside the HTML files.)
+
+/*
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: microphone=*, camera=*, geolocation=(self), payment=()
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Cross-Origin-Opener-Policy: same-origin
+  X-DNS-Prefetch-Control: off
+  X-Permitted-Cross-Domain-Policies: none
+  Cross-Origin-Resource-Policy: same-site
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdnjs.cloudflare.com https://apis.google.com https://www.google.com https://www.recaptcha.net https://static.cloudflareinsights.com https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https: https://server.arcgisonline.com https://unpkg.com data: blob:; connect-src 'self' https://*.trycloudflare.com wss://*.trycloudflare.com https://*.loca.lt wss://*.loca.lt https://*.ngrok-free.app wss://*.ngrok-free.app https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://generativelanguage.googleapis.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firebaseappcheck.googleapis.com https://content-firebaseappcheck.googleapis.com https://cloudflareinsights.com https://openrouter.ai https://api.open-meteo.com https://geocoding-api.open-meteo.com https://server.arcgisonline.com https://unpkg.com https://api.rss2json.com; frame-src https://*.firebaseapp.com https://accounts.google.com https://www.google.com https://recaptcha.google.com https://www.recaptcha.net; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests; manifest-src 'self'; worker-src 'self'

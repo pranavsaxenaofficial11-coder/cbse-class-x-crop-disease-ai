@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Agri-Vision AI — Offline Crop Doctor</title>
+  <style>
+    :root { --primary: #1b4332; --accent: #2d6a4f; --bg: #f4f7f5; --card: #ffffff; --warn: #b45309; --warn-bg: #fef3c7; --text: #1f2937; }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 16px; }
+    .container { max-width: 680px; margin: 0 auto; }
+    header { background: var(--primary); color: #fff; padding: 18px 20px; border-radius: 14px; margin-bottom: 16px; }
+    header h1 { margin: 0; font-size: 1.35rem; }
+    header p { margin: 4px 0 0; font-size: 0.88rem; opacity: 0.9; }
+    .card { background: var(--card); border-radius: 14px; padding: 18px; box-shadow: 0 4px 14px rgba(0,0,0,0.06); margin-bottom: 16px; }
+    label { display: block; font-weight: 600; font-size: 0.9rem; margin-bottom: 6px; }
+    select { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 1rem; margin-bottom: 14px; background: #fff; }
+    .dropzone { border: 2px dashed #94a3b8; border-radius: 12px; padding: 24px 16px; text-align: center; cursor: pointer; background: #f8fafc; transition: 0.2s; }
+    .dropzone:hover { border-color: var(--accent); background: #ecfdf5; }
+    .btn-row { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+    button { flex: 1; padding: 12px 16px; border: none; border-radius: 10px; font-size: 1rem; font-weight: 600; cursor: pointer; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-secondary { background: #e2e8f0; color: var(--text); }
+    #preview { width: 100%; max-height: 280px; object-fit: contain; border-radius: 10px; margin-top: 14px; display: none; border: 1px solid #e2e8f0; }
+    .warning { background: var(--warn-bg); color: var(--warn); padding: 12px 14px; border-radius: 10px; font-weight: 600; margin-bottom: 14px; border-left: 4px solid var(--warn); }
+    .bar-wrap { margin-bottom: 10px; }
+    .bar-head { display: flex; justify-content: space-between; font-size: 0.92rem; font-weight: 600; margin-bottom: 4px; }
+    .bar-bg { background: #e2e8f0; height: 10px; border-radius: 999px; overflow: hidden; }
+    .bar-fill { background: var(--accent); height: 100%; border-radius: 999px; }
+    .advisory-grid { display: grid; gap: 10px; margin-top: 12px; }
+    .adv-box { background: #f8fafc; padding: 12px; border-radius: 10px; border-left: 4px solid var(--primary); }
+    .adv-box h4 { margin: 0 0 4px; font-size: 0.88rem; color: var(--primary); text-transform: uppercase; }
+    .adv-box p { margin: 0; font-size: 0.94rem; line-height: 1.45; }
+    .meta { font-size: 0.8rem; color: #64748b; text-align: right; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Agri-Vision AI — Crop Disease Doctor</h1>
+      <p id="statusText">Connecting to AI Diagnostic Engine...</p>
+    </header>
+
+    <div class="card">
+      <label for="cropSelect">Optional: Select Crop (Boosts Accuracy on Blurry Photos)</label>
+      <select id="cropSelect">
+        <option value="ALL">Auto-Detect All Crops</option>
+      </select>
+
+      <div id="dropzone" class="dropzone">
+        <strong>Tap to Take Photo or Drag &amp; Drop Leaf Image</strong>
+        <p style="margin:6px 0 0;font-size:0.85rem;color:#64748b;">Supports JPG, PNG, WebP</p>
+      </div>
+      <input type="file" id="fileInput" accept="image/*" capture="environment" style="display:none;" />
+      <img id="preview" alt="Leaf preview" />
+
+      <div class="btn-row">
+        <button class="btn-secondary" id="cameraBtn" type="button">Camera / Choose Photo</button>
+        <button class="btn-primary" id="analyzeBtn" type="button" disabled>Diagnose Leaf</button>
+      </div>
+    </div>
+
+    <div id="resultsCard" class="card" style="display:none;">
+      <div id="warningBox" class="warning" style="display:none;"></div>
+      <div id="cropDetectionBanner" style="display:none; margin-bottom: 12px; padding: 10px 14px; background: #e0f2fe; border-left: 4px solid #0284c7; border-radius: 8px; font-size: 0.92rem; color: #0369a1;">
+        <strong>Auto-Detected Crop:</strong> <span id="detectedCropName" style="font-weight:700;"></span> (<span id="detectedCropConf"></span> Match)
+      </div>
+      <div id="deepRecheckBanner" style="display:none; margin-bottom: 12px; padding: 12px 14px; background: #fef9c3; border-left: 4px solid #eab308; border-radius: 8px; font-size: 0.92rem; color: #854d0e;"></div>
+      <h3 style="margin:0 0 12px;">Top-3 Differential Diagnosis</h3>
+      <div id="top3Container"></div>
+      <div id="advisorySection" class="advisory-grid"></div>
+      
+      <div id="feedbackCard" style="margin-top: 16px; padding: 14px; background: #f1f5f9; border-radius: 10px; border: 1px solid #e2e8f0;">
+        <h4 style="margin: 0 0 6px; font-size: 0.92rem; color: #1e293b;">Diagnostic Accuracy Verification</h4>
+        <p style="margin: 0 0 10px; font-size: 0.84rem; color: #64748b;">Was this leaf diagnosis accurate?</p>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;" id="feedbackBtnGroup">
+          <button id="btnFeedbackYes" type="button" style="background: #16a34a; color: #fff; padding: 8px 14px; font-size: 0.88rem; border-radius: 8px; border: none; cursor: pointer; font-weight: 600;">Yes, Diagnosis is Correct</button>
+          <button id="btnFeedbackWrongRecheck" type="button" style="background: #d97706; color: #fff; padding: 8px 14px; font-size: 0.88rem; border-radius: 8px; border: none; cursor: pointer; font-weight: 600;">Not This — Re-check with 86M Model</button>
+          <button id="btnFeedbackDiscard" type="button" style="background: #dc2626; color: #fff; padding: 8px 14px; font-size: 0.88rem; border-radius: 8px; border: none; cursor: pointer;">No, Wrong — Discard &amp; Delete</button>
+        </div>
+        <div id="recheckStatus" style="display:none; margin-top: 10px; font-size: 0.88rem; padding: 10px 12px; border-radius: 6px; background: #fef3c7; color: #92400e; border: 1px solid #fcd34d;"></div>
+        <div id="feedbackResponse" style="display:none; margin-top: 10px; font-size: 0.86rem; padding: 8px 10px; border-radius: 6px;"></div>
+      </div>
+
+      <div class="meta" id="latencyMeta"></div>
+    </div>
+  </div>
+
+  <script>
+    const cropSelect = document.getElementById("cropSelect");
+    const dropzone = document.getElementById("dropzone");
+    const fileInput = document.getElementById("fileInput");
+    const cameraBtn = document.getElementById("cameraBtn");
+    const analyzeBtn = document.getElementById("analyzeBtn");
+    const preview = document.getElementById("preview");
+    const resultsCard = document.getElementById("resultsCard");
+    const warningBox = document.getElementById("warningBox");
+    const cropDetectionBanner = document.getElementById("cropDetectionBanner");
+    const detectedCropName = document.getElementById("detectedCropName");
+    const detectedCropConf = document.getElementById("detectedCropConf");
+    const deepRecheckBanner = document.getElementById("deepRecheckBanner");
+    const top3Container = document.getElementById("top3Container");
+    const advisorySection = document.getElementById("advisorySection");
+    const latencyMeta = document.getElementById("latencyMeta");
+    const feedbackResponse = document.getElementById("feedbackResponse");
+    const feedbackBtnGroup = document.getElementById("feedbackBtnGroup");
+    const recheckStatus = document.getElementById("recheckStatus");
+
+    let currentQueryId = null;
+    let selectedFile = null;
+    let currentTopLabel = null;
+    let currentCrop = null;
+
+    fetch("/api/crops")
+      .then(r => {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.json();
+      })
+      .then(data => {
+        data.crops.forEach(c => {
+          const opt = document.createElement("option");
+          opt.value = c; opt.textContent = c;
+          cropSelect.appendChild(opt);
+        });
+        document.getElementById("statusText").innerHTML =
+          `<span style="color:#16a34a;font-weight:600;">● Online</span> — Diagnostics Ready (${data.model_precision || 'AI Engine'}) • ${data.crops.length} Crops Loaded`;
+      })
+      .catch(err => {
+        document.getElementById("statusText").innerHTML =
+          `<span style="color:#dc2626;font-weight:600;">● Server Offline</span> — Please launch server with <code>run_online_server.bat</code>`;
+      });
+
+    function handleFile(file) {
+      if (!file) return;
+      selectedFile = file;
+      preview.src = URL.createObjectURL(file);
+      preview.style.display = "block";
+      analyzeBtn.disabled = false;
+    }
+
+    dropzone.onclick = () => fileInput.click();
+    cameraBtn.onclick = () => fileInput.click();
+    fileInput.onchange = e => handleFile(e.target.files[0]);
+    dropzone.ondragover = e => { e.preventDefault(); dropzone.style.borderColor = "#2d6a4f"; };
+    dropzone.ondragleave = () => { dropzone.style.borderColor = "#94a3b8"; };
+    dropzone.ondrop = e => { e.preventDefault(); handleFile(e.dataTransfer.files[0]); };
+
+    function renderDiagnosis(data) {
+      if (data.auto_detected_crop && data.auto_detected_crop !== "ALL" && data.auto_detected_crop !== "Not_A_Leaf") {
+        cropDetectionBanner.style.display = "block";
+        detectedCropName.textContent = data.auto_detected_crop;
+        detectedCropConf.textContent = (data.crop_confidence || 99.0) + "%";
+      } else {
+        cropDetectionBanner.style.display = "none";
+      }
+
+      if (data.warning) {
+        warningBox.textContent = data.warning;
+        warningBox.style.display = "block";
+      } else {
+        warningBox.style.display = "none";
+      }
+
+      top3Container.innerHTML = (data.top3 || []).map(item => `
+        <div class="bar-wrap">
+          <div class="bar-head"><span>${item.crop} — ${item.condition}</span><span>${item.confidence}%</span></div>
+          <div class="bar-bg"><div class="bar-fill" style="width:${item.confidence}%"></div></div>
+        </div>
+      `).join("");
+
+      const adv = data.advisory || {};
+      advisorySection.innerHTML = `
+        <div class="adv-box"><h4>Symptoms</h4><p>${adv.symptoms || "N/A"}</p></div>
+        <div class="adv-box"><h4>Organic / Immediate Remedy</h4><p>${adv.organic_remedy || "N/A"}</p></div>
+        <div class="adv-box"><h4>Chemical Treatment</h4><p>${adv.chemical_remedy || "N/A"}</p></div>
+        <div class="adv-box"><h4>Prevention</h4><p>${adv.prevention || "N/A"}</p></div>
+      `;
+      latencyMeta.textContent = `Inference Latency: ${data.latency_ms} ms • Engine: ${data.execution_tier || data.device}`;
+    }
+
+    function resetFeedbackButtons() {
+      feedbackBtnGroup.style.display = "flex";
+      feedbackBtnGroup.innerHTML = `
+        <button id="btnFeedbackYes" type="button" style="background: #16a34a; color: #fff; padding: 8px 14px; font-size: 0.88rem; border-radius: 8px; border: none; cursor: pointer; font-weight: 600;">Yes, Diagnosis is Correct</button>
+        <button id="btnFeedbackWrongRecheck" type="button" style="background: #d97706; color: #fff; padding: 8px 14px; font-size: 0.88rem; border-radius: 8px; border: none; cursor: pointer; font-weight: 600;">Not This — Re-check with 86M Model</button>
+        <button id="btnFeedbackDiscard" type="button" style="background: #dc2626; color: #fff; padding: 8px 14px; font-size: 0.88rem; border-radius: 8px; border: none; cursor: pointer;">No, Wrong — Discard &amp; Delete</button>
+      `;
+      document.getElementById("btnFeedbackYes").onclick = () => sendFeedback(true, currentTopLabel);
+      document.getElementById("btnFeedbackWrongRecheck").onclick = trigger86mRecheck;
+      document.getElementById("btnFeedbackDiscard").onclick = () => sendFeedback(false);
+    }
+
+    async function trigger86mRecheck() {
+      if (!currentQueryId) return;
+      const btn = document.getElementById("btnFeedbackWrongRecheck");
+      if (btn) btn.disabled = true;
+      recheckStatus.style.display = "block";
+      recheckStatus.innerHTML = `
+        <strong>Rechecking with 86 Million Parameter DINOv2 Backbone...</strong><br>
+        <span style="font-size:0.82rem;">Running 4 high-resolution (448×448) views (1,024 spatial patches each) with dense lesion attention. Eliminating rejected hypothesis: <em>${currentTopLabel}</em>...</span>
+      `;
+
+      try {
+        const res = await fetch("/api/recheck", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            query_id: currentQueryId,
+            rejected_label: currentTopLabel,
+            crop_filter: currentCrop || "ALL"
+          })
+        });
+        const recheckData = await res.json();
+        recheckStatus.style.display = "none";
+
+        if (recheckData.top3 && recheckData.top3.length > 0) {
+          currentTopLabel = recheckData.top3[0].label;
+          currentCrop = recheckData.auto_detected_crop;
+
+          deepRecheckBanner.style.display = "block";
+          deepRecheckBanner.innerHTML = `
+            <div style="font-weight:700;margin-bottom:4px;">86M Model Recheck Complete — Deep Re-Inspection Result:</div>
+            <div>${recheckData.inspection_notes}</div>
+          `;
+
+          renderDiagnosis(recheckData);
+
+          feedbackBtnGroup.innerHTML = `
+            <button id="btnConfirmRechecked" type="button" style="background: #16a34a; color: #fff; padding: 8px 14px; font-size: 0.88rem; border-radius: 8px; border: none; cursor: pointer; font-weight: 600;">Confirm Rechecked Answer (${recheckData.top3[0].condition}) is Correct</button>
+            <button id="btnDiscardFinal" type="button" style="background: #dc2626; color: #fff; padding: 8px 14px; font-size: 0.88rem; border-radius: 8px; border: none; cursor: pointer;">Still Incorrect (Discard &amp; Purge)</button>
+          `;
+          document.getElementById("btnConfirmRechecked").onclick = () => sendFeedback(true, currentTopLabel);
+          document.getElementById("btnDiscardFinal").onclick = () => sendFeedback(false);
+        }
+      } catch (err) {
+        recheckStatus.style.display = "block";
+        recheckStatus.style.background = "#fee2e2";
+        recheckStatus.style.color = "#b91c1c";
+        recheckStatus.textContent = "Error executing 86M recheck: " + err.message;
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function sendFeedback(isCorrect, correctedLabel = null) {
+      if (!currentQueryId) return;
+      feedbackBtnGroup.style.display = "none";
+      try {
+        const res = await fetch("/api/feedback", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            query_id: currentQueryId,
+            is_correct: isCorrect,
+            corrected_label: correctedLabel || currentTopLabel
+          })
+        });
+        const data = await res.json();
+        feedbackResponse.style.display = "block";
+        if (isCorrect) {
+          feedbackResponse.style.background = "#dcfce7";
+          feedbackResponse.style.color = "#15803d";
+          feedbackResponse.textContent = `Verified! Saved locally to improve future model accuracy (${correctedLabel || currentTopLabel}).`;
+        } else {
+          feedbackResponse.style.background = "#fee2e2";
+          feedbackResponse.style.color = "#b91c1c";
+          feedbackResponse.textContent = "Image discarded and purged from server. It will not be stored or used for retraining.";
+        }
+      } catch (e) {
+        feedbackResponse.style.display = "block";
+        feedbackResponse.textContent = "Feedback recorded locally.";
+      }
+    }
+
+    analyzeBtn.onclick = async () => {
+      if (!selectedFile) return;
+      analyzeBtn.disabled = true;
+      analyzeBtn.textContent = "Analyzing...";
+      const fd = new FormData();
+      fd.append("file", selectedFile);
+      fd.append("crop_filter", cropSelect.value);
+
+      try {
+        const res = await fetch("/api/predict", { method: "POST", body: fd });
+        const data = await res.json();
+        currentQueryId = data.query_id;
+        currentCrop = data.auto_detected_crop;
+        currentTopLabel = data.top3 && data.top3.length > 0 ? data.top3[0].label : null;
+
+        resultsCard.style.display = "block";
+        feedbackResponse.style.display = "none";
+        deepRecheckBanner.style.display = "none";
+        recheckStatus.style.display = "none";
+
+        renderDiagnosis(data);
+        resetFeedbackButtons();
+      } finally {
+        analyzeBtn.disabled = false;
+        analyzeBtn.textContent = "Diagnose Leaf";
+      }
+    };
+  </script>
+</body>
+</html>

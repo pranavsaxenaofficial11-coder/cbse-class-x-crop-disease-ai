@@ -1,0 +1,15 @@
+[Unit]
+Description=Agri-Vision AI Offline Crop Disease Detection Server
+After=network.target
+
+[Service]
+Type=simple
+User=agrivision
+WorkingDirectory=/opt/agri-vision-ai
+ExecStart=/opt/agri-vision-ai/venv/bin/uvicorn app.server:app --host 0.0.0.0 --port 8000 --workers 1
+Restart=always
+RestartSec=3
+Environment="OMP_NUM_THREADS=4"
+
+[Install]
+WantedBy=multi-user.target

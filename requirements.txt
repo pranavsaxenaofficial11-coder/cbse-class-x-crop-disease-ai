@@ -1,0 +1,6 @@
+# Default runtime dependencies (lightweight OpenVINO CPU server).
+# Covers app/server.py when model_openvino/fp16/model.bin is present (e.g., via Git LFS).
+# Note: If downloaded as a GitHub ZIP without Git LFS (missing/pointer model.bin),
+# app/server.py automatically falls back to checkpoints/dinov2_lora_best on PyTorch CPU,
+# which additionally requires: torch, transformers, and peft (or install requirements_gpu.txt).
+-r requirements_cpu.txt

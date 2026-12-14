@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AgriVision AI — Direct Leaf Disease Scanner</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: #f4f7f5;
+      color: #152218;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 32px 16px;
+    }
+    .wrap { width: 100%; max-width: 780px; }
+    .hdr {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+    .hdr h1 { margin: 0; font-size: 24px; color: #0f3d1e; }
+    .pill {
+      background: #e2f2e7;
+      color: #165e2d;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid #b7dfc4;
+    }
+    .card {
+      background: #ffffff;
+      border: 1px solid #dce6df;
+      border-radius: 14px;
+      padding: 22px;
+      box-shadow: 0 4px 16px rgba(15, 61, 30, 0.05);
+      margin-bottom: 16px;
+    }
+    .drop {
+      display: block;
+      width: 100%;
+      border: 2px dashed #8bc09d;
+      background: #f8fbf9;
+      border-radius: 12px;
+      padding: 36px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+    .drop:hover { background: #eef7f1; border-color: #1f7a3d; }
+    .drop input { display: none; }
+    .preview {
+      max-width: 260px;
+      max-height: 220px;
+      border-radius: 10px;
+      margin: 14px auto 0;
+      display: none;
+      border: 1px solid #d0ded5;
+    }
+    .controls {
+      display: flex;
+      gap: 10px;
+      margin-top: 16px;
+      flex-wrap: wrap;
+    }
+    select, button {
+      font-size: 14px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: 1px solid #cad8cf;
+    }
+    select { background: #fff; color: #152218; flex: 1; min-width: 180px; }
+    button {
+      background: #176b34;
+      color: #fff;
+      border: none;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 10px 22px;
+    }
+    button:disabled { background: #9ab9a5; cursor: not-allowed; }
+    .res-title { font-size: 20px; font-weight: 700; color: #0f3d1e; margin: 0 0 6px; }
+    .meta { font-size: 13px; color: #4b6253; margin-bottom: 14px; }
+    .warn {
+      background: #fff5e6;
+      border: 1px solid #f0c36d;
+      color: #7c4d00;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      margin-bottom: 12px;
+    }
+    .top3 { display: grid; gap: 8px; margin-bottom: 14px; }
+    .bar-row {
+      background: #f5f9f6;
+      border: 1px solid #e1ece5;
+      border-radius: 8px;
+      padding: 8px 12px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 14px;
+    }
+    .adv { font-size: 14px; line-height: 1.5; }
+    .adv p { margin: 6px 0; }
+    .adv b { color: #0f3d1e; }
+    .fb-bar {
+      display: flex;
+      gap: 10px;
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid #e1ece5;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .btn-ok { background: #176b34; }
+    .btn-warn { background: #b45309; }
+    .btn-del { background: #b91c1c; }
+    .fb-msg { font-size: 13px; color: #165e2d; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="hdr">
+      <h1>AgriVision AI — Leaf Disease Scanner</h1>
+      <span class="pill" id="healthPill">DINOv2 + OpenVINO</span>
+    </div>
+
+    <div class="card">
+      <label class="drop" id="dropZone">
+        <input type="file" id="fileInput" accept="image/*">
+        <div style="font-size:16px;font-weight:600;color:#0f3d1e;">Click or drag &amp; drop a crop leaf image</div>
+        <div style="font-size:13px;color:#546c5c;margin-top:4px;">Direct local inference — no login required</div>
+        <img id="preview" class="preview" alt="Leaf preview">
+      </label>
+
+      <div class="controls">
+        <select id="cropSelect">
+          <option value="ALL">Auto-Detect Crop (All Supported Crops)</option>
+        </select>
+        <button id="scanBtn" disabled>Diagnose Leaf</button>
+      </div>
+    </div>
+
+    <div class="card" id="resultCard" style="display:none;">
+      <div id="warnBox" class="warn" style="display:none;"></div>
+      <div class="res-title" id="resTitle"></div>
+      <div class="meta" id="resMeta"></div>
+      <div class="top3" id="top3Box"></div>
+      <div class="adv" id="advBox"></div>
+      <div class="fb-bar" id="fbBar">
+        <button class="btn-ok" id="btnCorrect" type="button">Yes, Diagnosis is Correct</button>
+        <button class="btn-warn" id="btnRecheck" type="button">Not This — Re-check with 86M Model</button>
+        <button class="btn-del" id="btnDiscard" type="button" style="display:none;">Discard</button>
+        <span class="fb-msg" id="fbMsg"></span>
+      </div>
+    </div>
+  </div>
+
+<script>
+const fileInput = document.getElementById('fileInput');
+const preview = document.getElementById('preview');
+const scanBtn = document.getElementById('scanBtn');
+const cropSelect = document.getElementById('cropSelect');
+const resultCard = document.getElementById('resultCard');
+const btnCorrect = document.getElementById('btnCorrect');
+const btnRecheck = document.getElementById('btnRecheck');
+const btnDiscard = document.getElementById('btnDiscard');
+const fbMsg = document.getElementById('fbMsg');
+let selectedFile = null;
+let lastQueryId = null;
+let lastTopLabel = null;
+
+fetch('/health').then(r => r.json()).then(d => {
+  document.getElementById('healthPill').textContent = (d.engine || d.device || 'Ready') + ' · Online';
+}).catch(() => {});
+
+fetch('/api/crops').then(r => r.json()).then(d => {
+  (d.crops || []).forEach(c => {
+    const opt = document.createElement('option');
+    opt.value = c; opt.textContent = c;
+    cropSelect.appendChild(opt);
+  });
+}).catch(() => {});
+
+function handleFile(file) {
+  if (!file) return;
+  selectedFile = file;
+  preview.src = URL.createObjectURL(file);
+  preview.style.display = 'block';
+  scanBtn.disabled = false;
+}
+
+fileInput.addEventListener('change', e => handleFile(e.target.files[0]));
+const dropZone = document.getElementById('dropZone');
+dropZone.addEventListener('dragover', e => { e.preventDefault(); });
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+});
+
+function renderResult(data) {
+  resultCard.style.display = 'block';
+  lastQueryId = data.query_id || null;
+  const warnBox = document.getElementById('warnBox');
+  if (data.warning) {
+    warnBox.textContent = data.warning;
+    warnBox.style.display = 'block';
+  } else {
+    warnBox.style.display = 'none';
+  }
+
+  const top = (data.top3 && data.top3[0]) || {};
+  lastTopLabel = top.label || null;
+  document.getElementById('resTitle').textContent =
+    (top.crop || data.auto_detected_crop || 'Result') + ' — ' + (top.condition || 'Diagnosed');
+  document.getElementById('resMeta').textContent =
+    `Confidence: ${top.confidence ?? data.crop_confidence ?? 0}% · Latency: ${data.latency_ms ?? '-'} ms · Engine: ${data.execution_tier || data.device || 'DINOv2'}`;
+
+  const top3Box = document.getElementById('top3Box');
+  top3Box.innerHTML = '';
+  (data.top3 || []).forEach((item, i) => {
+    const row = document.createElement('div');
+    row.className = 'bar-row';
+    row.innerHTML = `<span>#${i+1} <b>${item.crop}</b> — ${item.condition}</span><span><b>${item.confidence}%</b></span>`;
+    top3Box.appendChild(row);
+  });
+
+  const adv = data.advisory || {};
+  document.getElementById('advBox').innerHTML = `
+    <p><b>Symptoms:</b> ${adv.symptoms || 'N/A'}</p>
+    <p><b>Organic Remedy:</b> ${adv.organic_remedy || 'N/A'}</p>
+    <p><b>Chemical Remedy:</b> ${adv.chemical_remedy || 'N/A'}</p>
+    <p><b>Prevention:</b> ${adv.prevention || 'N/A'}</p>
+  `;
+}
+
+scanBtn.addEventListener('click', async () => {
+  if (!selectedFile) return;
+  scanBtn.disabled = true;
+  scanBtn.textContent = 'Analyzing...';
+  fbMsg.textContent = '';
+  btnCorrect.disabled = false;
+  btnRecheck.disabled = false;
+  btnDiscard.style.display = 'none';
+  const fd = new FormData();
+  fd.append('file', selectedFile);
+  fd.append('crop_filter', cropSelect.value);
+
+  try {
+    const res = await fetch('/api/predict', { method: 'POST', body: fd });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Prediction failed');
+    renderResult(data);
+  } catch (err) {
+    alert(err.message);
+  } finally {
+    scanBtn.disabled = false;
+    scanBtn.textContent = 'Diagnose Leaf';
+  }
+});
+
+btnCorrect.addEventListener('click', async () => {
+  if (!lastQueryId) return;
+  btnCorrect.disabled = true;
+  const res = await fetch('/api/feedback', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query_id: lastQueryId, is_correct: true, corrected_label: lastTopLabel })
+  });
+  const d = await res.json();
+  fbMsg.textContent = d.message || 'Feedback saved!';
+});
+
+btnRecheck.addEventListener('click', async () => {
+  if (!lastQueryId) return;
+  btnRecheck.disabled = true;
+  btnRecheck.textContent = 'Rechecking 86M layers...';
+  fbMsg.textContent = '';
+  try {
+    const res = await fetch('/api/recheck', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query_id: lastQueryId, rejected_label: lastTopLabel, crop_filter: cropSelect.value })
+    });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.detail || 'Recheck failed');
+    renderResult(d);
+    btnDiscard.style.display = 'inline-block';
+    fbMsg.textContent = 'Deep 86M 4-view recheck complete.';
+  } catch (err) {
+    alert(err.message);
+  } finally {
+    btnRecheck.disabled = false;
+    btnRecheck.textContent = 'Not This — Re-check with 86M Model';
+  }
+});
+
+btnDiscard.addEventListener('click', async () => {
+  if (!lastQueryId) return;
+  const res = await fetch('/api/feedback', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query_id: lastQueryId, is_correct: false })
+  });
+  const d = await res.json();
+  fbMsg.textContent = d.message || 'Discarded.';
+  btnDiscard.style.display = 'none';
+});
+</script>
+</body>
+</html>

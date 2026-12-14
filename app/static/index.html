@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>
+/* kill any leftover service worker from the old PWA build + clear its caches */
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.getRegistrations().then(function(rs){ rs.forEach(function(r){ r.unregister(); }); }).catch(function(){});
+  if (window.caches && caches.keys) { caches.keys().then(function(ks){ ks.forEach(function(k){ caches.delete(k); }); }).catch(function(){}); }
+}
+</script>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdnjs.cloudflare.com https://apis.google.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://generativelanguage.googleapis.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://cloudflareinsights.com; frame-src https://*.firebaseapp.com https://accounts.google.com; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta http-equiv="X-Content-Type-Options" content="nosniff">
+<title>AgriSense — Smart AI-Based Farming and Automation System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800;900&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#F5F7FA;
+    --ink:#101316;
+    --ink-soft:#4B545C;
+    --green:#1CA04F;
+    --green-deep:#0E7A3D;
+    --purple:#8B5CF6;
+    --amber:#D9941F;
+    --alert:#CF4B2E;
+    --card-dark:#101316;
+    --card-light:#FFFFFF;
+    --line:#E2E7ED;
+    --mono:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;
+    --sans:'Poppins',system-ui,-apple-system,'Segoe UI',sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{
+    font-family:var(--sans);
+    background:var(--bg);
+    color:var(--ink);
+    line-height:1.6;
+    -webkit-font-smoothing:antialiased;
+    overflow-x:hidden;
+  }
+  /* gradient blob backdrop, like the deck */
+  .blobs{
+    position:fixed;inset:0;z-index:-1;pointer-events:none;
+    background:
+      radial-gradient(420px 420px at 8% 12%, rgba(120,170,235,.40), transparent 70%),
+      radial-gradient(460px 460px at 92% 8%, rgba(170,130,245,.35), transparent 70%),
+      radial-gradient(380px 380px at 85% 70%, rgba(240,150,200,.22), transparent 70%),
+      radial-gradient(420px 420px at 10% 85%, rgba(70,200,130,.25), transparent 70%);
+  }
+  .wrap{max-width:1100px;margin:0 auto;padding:0 24px}
+  section{padding:84px 0}
+  .eyebrow{
+    font-family:var(--mono);font-size:12px;letter-spacing:.16em;text-transform:uppercase;
+    color:var(--green-deep);margin-bottom:12px;
+  }
+  h2{font-size:clamp(28px,4.5vw,44px);font-weight:800;letter-spacing:-.02em;line-height:1.12;margin-bottom:16px}
+  .lede{font-size:17px;color:var(--ink-soft);max-width:640px}
+  .btn{
+    display:inline-block;border:none;cursor:pointer;text-decoration:none;
+    font-family:var(--sans);font-weight:700;font-size:16px;
+    padding:14px 28px;border-radius:999px;
+    background:var(--ink);color:#fff;
+    transition:transform .12s ease,background .12s ease;
+  }
+  .btn:hover{background:var(--green-deep);transform:translateY(-1px)}
+  .btn.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
+  .btn.ghost:hover{background:var(--ink);color:#fff}
+  .btn:focus-visible,a:focus-visible,button:focus-visible{outline:3px solid var(--purple);outline-offset:2px}
+
+  /* black feature cards, straight from the deck */
+  .dark-cards{display:grid;gap:18px;margin-top:40px}
+  .dc{
+    background:var(--card-dark);color:#fff;border-radius:18px;padding:28px 24px;
+    display:flex;flex-direction:column;gap:12px;
+  }
+  .dc .tick{
+    width:42px;height:42px;border-radius:50%;background:#fff;color:var(--card-dark);
+    display:flex;align-items:center;justify-content:center;font-weight:900;font-size:20px;
+  }
+  .dc h3{font-size:17px;font-weight:700}
+  .dc p{font-size:13.5px;color:#B8C0C8;line-height:1.65}
+  .cols-3{grid-template-columns:repeat(3,1fr)}
+  .cols-4{grid-template-columns:repeat(4,1fr)}
+  @media(max-width:880px){.cols-3,.cols-4{grid-template-columns:1fr 1fr}}
+  @media(max-width:560px){.cols-3,.cols-4{grid-template-columns:1fr}}
+
+  /* ---------- nav ---------- */
+  nav{
+    position:sticky;top:0;z-index:50;
+    background:rgba(245,247,250,.9);backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--line);
+  }
+  .nav-in{display:flex;align-items:center;justify-content:space-between;padding:16px 24px;max-width:1100px;margin:0 auto}
+  .logo{font-weight:900;font-size:21px;letter-spacing:-.02em;text-decoration:none;color:var(--ink)}
+  .logo span{color:var(--green)}
+  .nav-links{display:flex;gap:24px}
+  .nav-links a{text-decoration:none;color:var(--ink-soft);font-size:14.5px;font-weight:600}
+  .nav-links a:hover{color:var(--green-deep)}
+  .hamburger{display:none;background:none;border:none;cursor:pointer;padding:8px;flex-direction:column;gap:5px}
+  .hamburger span{width:24px;height:2.5px;background:var(--ink);border-radius:2px;transition:.2s}
+  .hamburger.open span:nth-child(1){transform:translateY(7.5px) rotate(45deg)}
+  .hamburger.open span:nth-child(2){opacity:0}
+  .hamburger.open span:nth-child(3){transform:translateY(-7.5px) rotate(-45deg)}
+  @media(max-width:760px){
+    .hamburger{display:flex}
+    .nav-links{position:absolute;top:100%;left:0;right:0;flex-direction:column;gap:0;
+      background:var(--bg);border-bottom:1px solid var(--line);padding:8px 0;
+      max-height:0;overflow:hidden;transition:max-height .25s ease}
+    .nav-links.open{max-height:420px}
+    .nav-links a{padding:13px 24px;font-size:15px;border-bottom:1px solid var(--line-soft, #eef2f6)}
+    .nav-in{position:relative}
+  }
+  @media(max-width:520px){
+    .nav-in{padding:13px 18px}
+    .wrap{padding:0 18px}
+    section{padding:60px 0}
+    .hero{padding:64px 0 48px}
+    .hero-ctas{flex-direction:column;align-items:stretch}
+    .hero-ctas .btn{text-align:center}
+  }
+
+  /* ---------- hero ---------- */
+  .hero{padding:92px 0 76px}
+  .hero-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:52px;align-items:center}
+  @media(max-width:880px){.hero-grid{grid-template-columns:1fr;gap:44px}}
+  h1{font-size:clamp(44px,7vw,76px);font-weight:900;letter-spacing:-.03em;line-height:1.0;margin-bottom:18px}
+  h1 span{color:var(--green)}
+  .hero .sub{font-size:19px;font-weight:600;margin-bottom:10px}
+  .hero .quote{
+    font-size:15px;font-style:italic;color:var(--ink-soft);max-width:480px;margin-bottom:30px;
+    border-left:3px solid var(--purple);padding-left:14px;
+  }
+  .hero-ctas{display:flex;gap:14px;flex-wrap:wrap}
+
+  /* live cue card */
+  .cue-card{
+    background:var(--card-light);border-radius:20px;
+    box-shadow:0 24px 60px rgba(16,19,22,.14);
+    padding:26px;max-width:430px;margin-left:auto;
+    border:1px solid var(--line);
+  }
+  @media(max-width:880px){.cue-card{margin-left:0}}
+  .cue-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+  .cue-chip{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;padding:5px 11px;border-radius:999px;font-weight:500}
+  .chip-act{background:#FCEAE4;color:var(--alert)}
+  .chip-check{background:#FBF1DC;color:#9A6A0F}
+  .chip-auto{background:#EEE8FC;color:#6D40D8}
+  .chip-ok{background:#E4F4E9;color:var(--green-deep)}
+  .cue-time{font-family:var(--mono);font-size:12px;color:var(--ink-soft)}
+  .cue-instruction{font-size:clamp(24px,3.2vw,31px);font-weight:800;letter-spacing:-.02em;line-height:1.12;margin-bottom:14px;min-height:2.3em}
+  .cue-why{font-family:var(--mono);font-size:12.5px;color:var(--ink-soft);border-top:1px dashed var(--line);padding-top:13px;line-height:1.8}
+  .cue-dots{display:flex;gap:6px;margin-top:16px}
+  .cue-dots i{width:8px;height:8px;border-radius:50%;background:var(--line)}
+  .cue-dots i.on{background:var(--green)}
+
+  /* ---------- problem ---------- */
+  .split{display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:start}
+  @media(max-width:880px){.split{grid-template-columns:1fr}}
+  .x-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:480px){.x-grid{grid-template-columns:1fr}}
+  .x-item{background:var(--card-light);border:1px solid var(--line);border-radius:16px;padding:22px 20px;text-align:center}
+  .x-item .x{
+    width:44px;height:44px;border-radius:50%;margin:0 auto 12px;
+    background:#2B3A47;color:#fff;display:flex;align-items:center;justify-content:center;
+    font-weight:800;font-size:18px;
+  }
+  .x-item p{font-size:14px;font-weight:600;line-height:1.5}
+  .pq{
+    font-size:17px;font-style:italic;color:var(--ink-soft);
+    border-left:3px solid var(--green);padding-left:16px;margin-top:22px;
+  }
+
+  /* ---------- working model ---------- */
+  .flow{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:42px;position:relative}
+  @media(max-width:880px){.flow{grid-template-columns:1fr 1fr}}
+  @media(max-width:520px){.flow{grid-template-columns:1fr}}
+  .fl{
+    background:var(--card-light);border:1px solid var(--line);border-radius:16px;padding:24px 20px;
+    position:relative;
+  }
+  .fl .n{
+    font-family:var(--mono);font-size:11px;letter-spacing:.12em;color:var(--purple);
+    text-transform:uppercase;display:block;margin-bottom:10px;
+  }
+  .fl h3{font-size:16.5px;font-weight:700;margin-bottom:8px}
+  .fl p{font-size:13.5px;color:var(--ink-soft)}
+
+  /* ---------- demo ---------- */
+  #demo{background:var(--card-dark);color:#fff;border-radius:28px;margin:0 16px}
+  #demo .inner{max-width:1060px;margin:0 auto;padding:0 24px}
+  #demo .eyebrow{color:#7FD89B}
+  #demo .lede{color:#AEB7BF}
+  .demo-grid{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:42px;align-items:start}
+  @media(max-width:880px){.demo-grid{grid-template-columns:1fr}}
+  @media(max-width:560px){
+    #demo{margin:0 8px;border-radius:20px}
+    #demo .inner{padding:0 16px}
+    .demo-grid{gap:24px;margin-top:28px}
+    .field{gap:6px;padding:12px}
+    .zone{padding:5px;font-size:10px}
+    .demo-btn{width:100%;padding:14px;font-size:16px}
+    .feed{font-size:12px}
+  }
+  .field{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;background:#181D22;border:1px solid #2A323A;border-radius:16px;padding:16px}
+  .zone{
+    aspect-ratio:1;border-radius:10px;border:1px solid #2A323A;background:#1F262D;
+    cursor:default;position:relative;display:flex;align-items:flex-end;padding:8px;
+    font-family:var(--mono);font-size:11px;color:#76838E;
+    transition:background .35s ease,border-color .35s ease,box-shadow .2s ease;
+  }
+  .zone.scanning{background:#23463A;border-color:#3E7A5E}
+  .zone.ok{background:#17422A;border-color:#2F8A52;color:#9FDDB4}
+  .zone.check{background:#54400F;border-color:#C79A36;color:#F0D9A0}
+  .zone.act{background:#56210F;border-color:#D06A4B;color:#F4C2B2}
+  .zone.auto{background:#2E2257;border-color:#8B5CF6;color:#CDB9FA}
+  .zone.flagged{cursor:pointer}
+  .zone.flagged:hover{box-shadow:0 0 0 2px rgba(255,255,255,.5)}
+  .zone .pulse{position:absolute;top:8px;right:8px;width:9px;height:9px;border-radius:50%}
+  .zone.check .pulse{background:var(--amber)}
+  .zone.act .pulse{background:#E4654A}
+  .zone.auto .pulse{background:#A98CF8}
+  @media (prefers-reduced-motion: no-preference){
+    .zone .pulse{animation:pulse 1.6s ease infinite}
+    @keyframes pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.7);opacity:.45}}
+  }
+  .demo-side h3{font-size:22px;font-weight:800;margin-bottom:6px}
+  .demo-side>p{color:#AEB7BF;font-size:14.5px;margin-bottom:18px}
+  .feed{
+    font-family:var(--mono);font-size:12px;color:#8FA193;background:#181D22;
+    border:1px solid #2A323A;border-radius:12px;padding:14px 16px;margin-bottom:18px;
+    line-height:1.9;min-height:78px;
+  }
+  .btn.demo-btn{background:var(--green);color:#fff}
+  .btn.demo-btn:hover{background:#22B85C}
+  .cues{display:flex;flex-direction:column;gap:12px;margin-top:18px}
+  .cue{
+    background:#F5F7FA;color:var(--ink);border-radius:12px;padding:16px 18px;
+    border-left:6px solid var(--green);
+    opacity:0;transform:translateY(8px);
+    transition:opacity .4s ease,transform .4s ease,box-shadow .2s ease;
+  }
+  .cue.show{opacity:1;transform:none}
+  .cue.hl{box-shadow:0 0 0 3px var(--purple)}
+  .cue.p-act{border-left-color:var(--alert)}
+  .cue.p-check{border-left-color:var(--amber)}
+  .cue.p-auto{border-left-color:var(--purple)}
+  .cue-line{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+  .cue-line strong{font-size:16.5px;font-weight:800}
+  .why-btn{
+    background:none;border:none;cursor:pointer;font-family:var(--mono);font-size:12px;
+    color:var(--green-deep);text-decoration:underline;text-underline-offset:3px;padding:4px;
+  }
+  .why-body{
+    display:none;font-family:var(--mono);font-size:12.5px;color:var(--ink-soft);
+    margin-top:10px;border-top:1px dashed #D4DAE1;padding-top:10px;line-height:1.8;
+  }
+  .why-body.open{display:block}
+  .scan-note{font-family:var(--mono);font-size:12px;color:#8FA193;margin-top:14px}
+
+  /* ---------- hardware ---------- */
+  .hw-note{
+    font-family:var(--mono);font-size:12.5px;color:var(--ink-soft);
+    background:var(--card-light);border:1px dashed var(--line);border-radius:12px;
+    padding:14px 18px;margin-top:26px;max-width:720px;
+  }
+
+  /* ---------- ai capabilities ---------- */
+  .ok-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:480px){.ok-grid{grid-template-columns:1fr}}
+  .ok-item{background:var(--card-light);border:1px solid var(--line);border-radius:16px;padding:22px 20px}
+  .ok-item .ok{
+    width:40px;height:40px;border-radius:50%;margin-bottom:12px;
+    background:var(--green);color:#fff;display:flex;align-items:center;justify-content:center;
+    font-weight:800;font-size:17px;
+  }
+  .ok-item h3{font-size:15.5px;font-weight:700;margin-bottom:6px}
+  .ok-item p{font-size:13.5px;color:var(--ink-soft);line-height:1.6}
+
+  /* ---------- prototype ---------- */
+  .spec{
+    background:var(--card-light);border:1px solid var(--line);border-radius:16px;
+    padding:24px;font-family:var(--mono);font-size:13px;line-height:2.05;color:var(--ink-soft);
+  }
+  .spec b{color:var(--ink);font-weight:600}
+  .spec .hd{
+    font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--purple);
+    border-bottom:1px dashed var(--line);padding-bottom:8px;margin-bottom:10px;
+  }
+
+  /* ---------- team / future ---------- */
+  .team{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}
+  .member{
+    background:var(--card-light);border:1px solid var(--line);border-radius:999px;
+    padding:10px 22px;font-weight:600;font-size:15px;
+  }
+  .member::before{content:'';display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--green);margin-right:10px}
+
+  /* ---------- cta + footer ---------- */
+  .cta-box{
+    background:var(--card-dark);color:#fff;border-radius:24px;
+    padding:54px 40px;text-align:center;
+  }
+  .cta-box h2{color:#fff}
+  .cta-box p{color:#AEB7BF;margin-bottom:28px;max-width:540px;margin-left:auto;margin-right:auto}
+  .cta-box .btn{background:var(--green)}
+  .cta-box .btn:hover{background:#22B85C}
+  footer{padding:30px 0}
+  .foot{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--ink-soft)}
+  @media (prefers-reduced-motion: reduce){
+    html{scroll-behavior:auto}
+    .cue,.zone{transition:none}
+  }
+</style>
+<script>
+document.addEventListener('DOMContentLoaded', function(){
+(function(){
+          var b=document.getElementById('knowMoreBtn'), p=document.getElementById('knowMorePop');
+          if(b&&p){ b.addEventListener('click', function(){ p.style.display = p.style.display==='none' ? 'block' : 'none'; }); }
+        })();
+
+(function(){
+  var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ---- hero rotating cue card ---- */
+  var heroCues = [
+    {chip:'Act now', cls:'chip-act',  time:'06:40 · Zone B3', cue:'Water Zone B3 now.', why:'soil moisture 19% · no rain for 72h · pump ready on relay 1'},
+    {chip:'Auto',    cls:'chip-auto', time:'06:41 · Zone B3', cue:'Irrigation started automatically.', why:'pump on · target 24% moisture · auto-stop in ~18 min'},
+    {chip:'Check',   cls:'chip-check',time:'06:42 · Zone A2', cue:'Check Zone A2 for pests.', why:'leaf-zone humidity spike · pattern matches early aphid pressure'},
+    {chip:'All good',cls:'chip-ok',   time:'06:43 · Full plot', cue:'No further action today.', why:'all 16 zones within range · next scan tomorrow 06:30'}
+  ];
+  var hi = 0;
+  var heroChip = document.getElementById('heroChip'),
+      heroTime = document.getElementById('heroTime'),
+      heroCue  = document.getElementById('heroCue'),
+      heroWhy  = document.getElementById('heroWhy'),
+      heroDots = document.getElementById('heroDots').children;
+  function setHero(i){
+    var c = heroCues[i];
+    heroChip.textContent = c.chip;
+    heroChip.className = 'cue-chip ' + c.cls;
+    heroTime.textContent = c.time;
+    heroCue.textContent = c.cue;
+    heroWhy.textContent = c.why;
+    for (var d=0; d<heroDots.length; d++) heroDots[d].className = (d===i)?'on':'';
+  }
+  if (!reduced) setInterval(function(){ hi=(hi+1)%heroCues.length; setHero(hi); }, 4000);
+
+  /* ---- demo field ---- */
+  var rows=['A','B','C','D'];
+  var fieldEl = document.getElementById('field');
+  var zones = {};
+  for (var r=0;r<4;r++){
+    for (var c=1;c<=4;c++){
+      var id = rows[r]+c;
+      var z = document.createElement('div');
+      z.className='zone';
+      z.id='z-'+id;
+      z.textContent=id;
+      var p=document.createElement('span'); p.className='pulse'; z.appendChild(p);
+      fieldEl.appendChild(z);
+      zones[id]=z;
+    }
+  }
+
+  var results = [
+    {zone:'B3', status:'auto',  chip:'auto', cue:'Irrigating Zone B3 — pump on.',
+     why:'soil moisture 19% (ideal 24\u201330%) \u00b7 no rain forecast for 72h \u00b7 AI started the pump via relay 1 \u00b7 auto-stop at target moisture \u00b7 tap to override'},
+    {zone:'A2', status:'check', chip:'check', cue:'Check Zone A2 for pests.',
+     why:'humidity spike at canopy level \u00b7 growth rate \u22126% vs neighbours \u00b7 matches early aphid signature, not water stress \u00b7 a 2-minute look now beats a sprayer later'},
+    {zone:'C4', status:'act',   chip:'act', cue:'Add nitrogen in Zone C4.',
+     why:'NPK sensor: N low (38 mg/kg, ideal 50+) \u00b7 P and K within range \u00b7 recommended dose sent to the app \u00b7 fertilizer feed ready on relay 2'}
+  ];
+  var feedLines = [
+    'sensor sweep 06:31 \u00b7 16/16 zones reporting',
+    'weather: 31\u00b0C \u00b7 RH 38% \u00b7 rain 0% next 72h',
+    'soil probes: 14 in range \u00b7 B3 low (19%) \u00b7 C4 N-deficit',
+    'AI analysis complete \u00b7 2 cues \u00b7 1 automated action'
+  ];
+
+  var scanBtn = document.getElementById('scanBtn');
+  var feedEl  = document.getElementById('feed');
+  var cuesEl  = document.getElementById('cues');
+  var noteEl  = document.getElementById('scanNote');
+  var order   = Object.keys(zones);
+  var running = false;
+
+  function wait(ms){ return new Promise(function(res){ setTimeout(res, reduced?0:ms); }); }
+
+  async function runScan(){
+    if (running) return;
+    running = true;
+    scanBtn.disabled = true;
+    scanBtn.textContent = 'Scanning\u2026';
+    cuesEl.innerHTML = '';
+    feedEl.innerHTML = '';
+    order.forEach(function(id){ zones[id].className='zone'; });
+    // on mobile, scroll the feed into view so the user sees it working
+    if (window.innerWidth <= 880 && feedEl.scrollIntoView){ try { feedEl.scrollIntoView({behavior:'smooth', block:'center'}); } catch(e){} }
+
+    for (var i=0;i<order.length;i++){
+      zones[order[i]].classList.add('scanning');
+      if (i%4===3) await wait(120);
+    }
+    await wait(250);
+
+    for (var f=0; f<feedLines.length; f++){
+      feedEl.innerHTML += '&gt; ' + feedLines[f] + '<br>';
+      await wait(330);
+    }
+
+    var flagged = {};
+    results.forEach(function(rs){ flagged[rs.zone]=rs.status; });
+    order.forEach(function(id){
+      zones[id].classList.remove('scanning');
+      zones[id].classList.add(flagged[id] || 'ok');
+      if (flagged[id]) zones[id].classList.add('flagged');
+    });
+    await wait(300);
+
+    for (var k=0;k<results.length;k++){
+      (function(rs){
+        var card = document.createElement('div');
+        card.className = 'cue p-' + rs.status;
+        card.id = 'cue-' + rs.zone;
+        card.innerHTML =
+          '<div class="cue-line"><strong>' + rs.cue + '</strong>' +
+          '<button class="why-btn" type="button" aria-expanded="false">why?</button></div>' +
+          '<div class="why-body">' + rs.why + '</div>';
+        var btn = card.querySelector('.why-btn');
+        var body = card.querySelector('.why-body');
+        btn.addEventListener('click', function(){
+          var open = body.classList.toggle('open');
+          btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+          btn.textContent = open ? 'hide' : 'why?';
+        });
+        cuesEl.appendChild(card);
+        requestAnimationFrame(function(){ requestAnimationFrame(function(){ card.classList.add('show'); }); });
+      })(results[k]);
+      await wait(260);
+    }
+
+    noteEl.textContent = 'Tap a flagged zone on the map to find its cue. Purple = automated action.';
+    scanBtn.disabled = false;
+    scanBtn.textContent = 'Run scan again';
+    running = false;
+  }
+
+  scanBtn.addEventListener('click', runScan);
+
+  fieldEl.addEventListener('click', function(e){
+    var z = e.target.closest('.zone');
+    if (!z || !z.classList.contains('flagged')) return;
+    var id = z.id.replace('z-','');
+    var card = document.getElementById('cue-'+id);
+    if (!card) return;
+    document.querySelectorAll('.cue.hl').forEach(function(el){ el.classList.remove('hl'); });
+    card.classList.add('hl');
+    card.scrollIntoView({behavior: reduced ? 'auto' : 'smooth', block:'nearest'});
+    setTimeout(function(){ card.classList.remove('hl'); }, 1800);
+  });
+})();
+
+(function(){
+  var h = document.getElementById('hamburger');
+  var links = document.getElementById('navLinks');
+  if (h && links){
+    h.addEventListener('click', function(){
+      links.classList.toggle('open'); h.classList.toggle('open');
+    });
+    links.querySelectorAll('a').forEach(function(a){
+      a.addEventListener('click', function(){ links.classList.remove('open'); h.classList.remove('open'); });
+    });
+  }
+})();
+
+}); /* end DOMContentLoaded */
+</script>
+<style>.km-link:hover{background:rgba(151,188,98,.18)!important}</style>
+</head>
+<body>
+<div class="blobs" aria-hidden="true"></div>
+
+<nav>
+  <div class="nav-in">
+    <a class="logo" href="#top">Agri<span>Sense</span></a>
+    <button class="hamburger" id="hamburger" aria-label="Menu"><span></span><span></span><span></span></button>
+    <div class="nav-links" id="navLinks">
+      <a href="#problem">Problem</a>
+      <a href="#solution">Solution</a>
+      <a href="#how">Working model</a>
+      <a href="#demo">Live demo</a>
+      <a href="#prototype">Prototype</a>
+      <a href="#team">Team</a>
+      <a href="app.html" style="color:var(--green-deep);font-weight:700">Open app →</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="wrap hero-grid">
+    <div>
+      <h1>Agri<span>Sense</span></h1>
+      <p class="sub">Smart AI-Based Farming and Automation System</p>
+      <p class="quote">"Empowering farmers with intelligent, data-driven agriculture for a sustainable future."</p>
+      <div class="hero-ctas">
+        <a class="btn" href="app.html">Use web app →</a>
+      </div>
+      <p style="font-size:13px;color:var(--ink-soft);margin-top:12px;font-family:var(--mono)">
+        Works online with full features — AI, login, and live data ·
+        <a href="#demo" style="color:var(--green-deep)">see the demo ↓</a>
+      </p>
+    </div>
+    <div class="cue-card" aria-label="Example AgriSense instruction card">
+      <div class="cue-top">
+        <span class="cue-chip chip-act" id="heroChip">Act now</span>
+        <span class="cue-time" id="heroTime">06:40 · Zone B3</span>
+      </div>
+      <div class="cue-instruction" id="heroCue">Water Zone B3 now.</div>
+      <div class="cue-why" id="heroWhy">soil moisture 19% · no rain for 72h · pump ready on relay 1</div>
+      <div class="cue-dots" id="heroDots"><i class="on"></i><i></i><i></i><i></i></div>
+    </div>
+  </div>
+</header>
+
+<section id="problem">
+  <div class="wrap split">
+    <div>
+      <div class="eyebrow">Problem statement</div>
+      <h2>Farmers don't lack effort. They lack real-time answers.</h2>
+      <p class="lede">Today's farming runs on guesswork: when to water, how much fertilizer, what the weather will do. The data that could answer these questions either doesn't reach the field — or arrives as charts that demand expert knowledge to read.</p>
+      <p class="pq">"Farmers face low crop yield due to lack of real-time soil monitoring, inefficient use of water and fertilizers, unpredictable weather, and limited access to modern technology — leading to poor productivity."</p>
+    </div>
+    <div class="x-grid" aria-label="Four core problems">
+      <div class="x-item"><div class="x">&times;</div><p>No real-time soil and crop monitoring</p></div>
+      <div class="x-item"><div class="x">&times;</div><p>Overuse or underuse of water and fertilizers</p></div>
+      <div class="x-item"><div class="x">&times;</div><p>Weather unpredictability impacting yield</p></div>
+      <div class="x-item"><div class="x">&times;</div><p>Low productivity from manual labor and guesswork</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="solution">
+  <div class="wrap">
+    <div class="eyebrow">Proposed solution</div>
+    <h2>Sense it. Decide it. Do it.</h2>
+    <p class="lede">AgriSense is an AI-powered smart farming system that integrates field sensors, controllers, and cloud analytics — then closes the loop by acting on its own recommendations.</p>
+    <div class="dark-cards cols-3">
+      <div class="dc">
+        <div class="tick"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></div>
+        <h3>IoT Hardware</h3>
+        <p>ESP32/Arduino microcontrollers with soil moisture, temperature, humidity, and NPK nutrient sensors — reading your field's real conditions, in real time.</p>
+      </div>
+      <div class="dc">
+        <div class="tick"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></div>
+        <h3>AI Analytics</h3>
+        <p>A cloud-based AI engine compares live readings against ideal farming parameters, detects stress early, and predicts crop growth and health.</p>
+      </div>
+      <div class="dc">
+        <div class="tick"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></div>
+        <h3>Smart Control</h3>
+        <p>Automated irrigation and fertilizer delivery through a pump-and-relay system — triggered by AI recommendations, always with the farmer in control.</p>
+      </div>
+    </div>
+    <p class="hw-note">Prototype hardware: ESP32 · capacitive soil moisture sensor · DHT temperature &amp; humidity sensor · NPK nutrient sensor · water pump + relay · mobile dashboard with live LED plant-health indicators</p>
+  </div>
+</section>
+
+<section id="how">
+  <div class="wrap">
+    <div class="eyebrow">Working model</div>
+    <h2>From sensors to smart decisions.</h2>
+    <p class="lede">Data flows in one continuous loop — collected in the field, processed on the controller, analyzed in the cloud, and turned into action.</p>
+    <div class="flow">
+      <div class="fl"><span class="n">01 · Collect</span><h3>Data collection</h3><p>IoT sensors gather soil moisture, temperature, humidity, and NPK levels across the field.</p></div>
+      <div class="fl"><span class="n">02 · Process</span><h3>Processing</h3><p>The ESP32 microcontroller processes sensor data and prepares it for transmission.</p></div>
+      <div class="fl"><span class="n">03 · Analyze</span><h3>Cloud + AI</h3><p>Data is uploaded to the cloud, where the AI engine generates insights, predictions, and recommendations.</p></div>
+      <div class="fl"><span class="n">04 · Act</span><h3>Smart action</h3><p>Clear instructions reach the farmer — and approved actions like irrigation run automatically via the relay.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="ai">
+  <div class="wrap split">
+    <div>
+      <div class="eyebrow">AI integration</div>
+      <h2>The brain behind every instruction.</h2>
+      <p class="lede">AgriSense AI analyzes real-time data from soil and environmental sensors to understand crop conditions. It compares live values against ideal farming parameters and turns the difference into smart, specific recommendations — for irrigation, fertilizers, and plant care. And because every farmer should be able to talk to their field, a multilingual AI chatbot answers questions in the farmer's own language.</p>
+    </div>
+    <div class="ok-grid" aria-label="AI capabilities">
+      <div class="ok-item"><div class="ok"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></div><h3>Continuous health analysis</h3><p>Soil and crop conditions monitored around the clock, with stress detected before it's visible.</p></div>
+      <div class="ok-item"><div class="ok"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></div><h3>Irrigation &amp; fertilizer guidance</h3><p>Exact, field-specific recommendations — how much, where, and when — not generic advice.</p></div>
+      <div class="ok-item"><div class="ok"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></div><h3>Growth &amp; maturity predictions</h3><p>The AI forecasts crop development, helping plan harvests and spot problems early.</p></div>
+      <div class="ok-item"><div class="ok"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></div><h3>Multilingual farmer chatbot</h3><p>Ask anything, in your language — the assistant explains every cue and answers farming queries.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="demo">
+  <div class="inner">
+    <div class="eyebrow">Live demo</div>
+    <h2>One morning with AgriSense.</h2>
+    <p class="lede">A simulation of a 16-zone plot. Run the scan and watch raw sensor readings become instructions — and one automated action.</p>
+    <div class="demo-grid">
+      <div>
+        <div class="field" id="field" aria-label="Field map, 16 zones"></div>
+        <p class="scan-note" id="scanNote">Zones are named A1–D4, like a map grid.</p>
+      </div>
+      <div class="demo-side">
+        <h3>Morning briefing</h3>
+        <p>Press scan to pull today's sensor sweep, weather, and AI analysis.</p>
+        <div class="feed" id="feed">— awaiting scan —</div>
+        <button class="btn demo-btn" id="scanBtn" type="button">Run field scan</button>
+        <div class="cues" id="cues" aria-live="polite"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="prototype">
+  <div class="wrap split">
+    <div>
+      <div class="eyebrow">Prototype design</div>
+      <h2>Not a slide. A working model.</h2>
+      <p class="lede">Our prototype is a miniature farm built around an ESP32 with live sensors in real soil. It collects moisture, temperature, and nutrient data, sends it to the app for AI analysis, and automates irrigation through a visible pump-and-relay system — with LED indicators showing real-time plant health and a mobile dashboard displayed alongside.</p>
+    </div>
+    <div class="spec" aria-label="Prototype specifications">
+      <div class="hd">Prototype — bill of materials</div>
+      <b>controller</b> · ESP32 / Arduino<br>
+      <b>sensing</b> · capacitive soil moisture · DHT temp &amp; humidity · NPK nutrient probe<br>
+      <b>action</b> · water pump + relay (auto irrigation)<br>
+      <b>feedback</b> · LED plant-health indicators<br>
+      <b>interface</b> · mobile dashboard · live graphs · one-tap pump control<br>
+      <b>connectivity</b> · Wi-Fi → cloud → AI engine
+    </div>
+  </div>
+</section>
+
+<section id="outcomes">
+  <div class="wrap">
+    <div class="eyebrow">Expected outcomes</div>
+    <h2>Less guesswork. More harvest.</h2>
+    <div class="dark-cards cols-4">
+      <div class="dc"><div class="tick"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></div><h3>Higher crop yield</h3><p>Optimized resource use means healthier crops and better, more consistent results.</p></div>
+      <div class="dc"><div class="tick"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></div><h3>Less water wasted</h3><p>Irrigation runs only when the soil actually needs it — cutting wastage and costs.</p></div>
+      <div class="dc"><div class="tick"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></div><h3>Data-driven decisions</h3><p>Every instruction comes with its reason, sharpening the farmer's own judgment.</p></div>
+      <div class="dc"><div class="tick"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></div><h3>Sustainable farming</h3><p>Smarter inputs and early detection move agriculture toward long-term food security.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="future">
+  <div class="wrap split">
+    <div>
+      <div class="eyebrow">Future scope</div>
+      <h2>Where AgriSense grows next.</h2>
+      <p class="lede">The prototype is one field. The architecture scales much further: aerial drone monitoring for full-farm crop and soil analysis, satellite data for enhanced weather forecasting and climate alerts, and ultimately autonomous farms with robotic actuators and AI-driven operations.</p>
+    </div>
+    <div id="team">
+      <div class="eyebrow">The team</div>
+      <h2 style="font-size:clamp(22px,3vw,30px)">Built by</h2>
+      <div class="team">
+        <span class="member">Team AgriSense</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="contact">
+  <div class="wrap">
+    <div class="cta-box">
+      <h2>Let's grow the future of agriculture together.</h2>
+      <p>AgriSense empowers farmers with smart, sustainable solutions. Reach out to see the prototype in action.</p>
+      <a class="btn" href="mailto:agrisense000@gmail.com?subject=AgriSense%20enquiry">Contact the team</a>
+      <button class="btn" id="knowMoreBtn" type="button" style="margin-left:10px">Know more</button>
+      <div id="knowMorePop" style="display:none;margin:18px auto 0;max-width:420px;background:rgba(255,255,255,.08);border:1px solid rgba(151,188,98,.45);border-radius:16px;padding:14px;text-align:left;backdrop-filter:blur(8px)">
+        <a href="AgriSense_Pitch_Deck.pptx" download style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;color:#EAF3E2;text-decoration:none;font-weight:600" class="km-link">
+          <span>Pitch deck (PPT)<br><small style="font-weight:400;color:#B9CDAA">20 slides — full project story · download</small></span>
+        </a>
+        <a href="prototype_3d.html" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;color:#EAF3E2;text-decoration:none;font-weight:600" class="km-link">
+          <span>Prototype — 3D model<br><small style="font-weight:400;color:#B9CDAA">interactive — drag to rotate, opens in new tab</small></span>
+        </a>
+      </div>
+      
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap foot">
+    <div><strong>AgriSense</strong> — transforming agriculture with AI, IoT, and smart automation.</div>
+    <div>© 2026 AgriSense</div>
+  </div>
+</footer>
+
+
+
+<!-- Cloudflare Web Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "eefebcfb361f411abec6a543c6c8bf9b"}'></script><!-- End Cloudflare Web Analytics -->
+</body>
+</html>
