@@ -39,19 +39,19 @@ def create_report():
     title_style.font.name = "Calibri"
     title_style.font.size = Pt(24)
     title_style.font.bold = True
-    title_style.font.color.rgb = RGBColor(24, 75, 40) # Forest Green
+    title_style.font.color.rgb = RGBColor(0, 0, 0)
 
     h1_style = doc.styles.add_style("Heading1_Custom", docx.enum.style.WD_STYLE_TYPE.PARAGRAPH)
     h1_style.font.name = "Calibri"
     h1_style.font.size = Pt(15)
     h1_style.font.bold = True
-    h1_style.font.color.rgb = RGBColor(30, 90, 50)
+    h1_style.font.color.rgb = RGBColor(17, 17, 17)
 
     h2_style = doc.styles.add_style("Heading2_Custom", docx.enum.style.WD_STYLE_TYPE.PARAGRAPH)
     h2_style.font.name = "Calibri"
     h2_style.font.size = Pt(12.5)
     h2_style.font.bold = True
-    h2_style.font.color.rgb = RGBColor(40, 110, 65)
+    h2_style.font.color.rgb = RGBColor(34, 34, 34)
 
     body_style = doc.styles.add_style("Body_Custom", docx.enum.style.WD_STYLE_TYPE.PARAGRAPH)
     body_style.font.name = "Calibri"
@@ -94,7 +94,7 @@ def create_report():
     hdr2[1].text = "Observed Metric"
     hdr2[2].text = "Operational Context"
     for c in hdr2:
-        set_cell_background(c, "E8F5E9")
+        set_cell_background(c, "FFFFFF")
         c.paragraphs[0].runs[0].font.bold = True
 
     metrics = [
@@ -161,7 +161,7 @@ def create_report():
     h_adv[1].text = "Disease / Condition"
     h_adv[2].text = "Recommended Multi-Tier Advisory Protocol"
     for c in h_adv:
-        set_cell_background(c, "E8F5E9")
+        set_cell_background(c, "FFFFFF")
         c.paragraphs[0].runs[0].font.bold = True
 
     sample_advisories = [
